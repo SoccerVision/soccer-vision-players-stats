@@ -83,9 +83,20 @@ def test_v2_invalid_input_is_422(method, path, kwargs):
     assert getattr(client, method)(path, **kwargs).status_code == 422
 
 
-def test_docs_and_openapi_are_served():
-    assert client.get("/docs").status_code == 200
-    schema = client.get("/openapi.json").json()
+def test_docs_and_openapi_are_not_public():
+    for path in ["/", "/docs", "/redoc", "/openapi.json"]:
+        assert client.get(path).status_code == 404
+
+
+def test_api_key_check_is_safe_for_odd_keys():
+    # non-ASCII and empty keys are refused with 401, never a 500
+    unauthenticated = TestClient(app)
+    assert unauthenticated.get("/api/v2/options", headers={"x-api-key": "\u00e9t\u00e9".encode("latin-1")}).status_code == 401
+    assert unauthenticated.get("/api/v2/options", headers={"x-api-key": ""}).status_code == 401
+
+
+def test_openapi_schema():
+    schema = app.openapi()
     assert schema["info"]["version"] == VERSION
     assert "/api/v2/team" in schema["paths"]
     assert "/api/team" not in schema["paths"]
