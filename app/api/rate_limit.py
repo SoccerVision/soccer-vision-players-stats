@@ -1,3 +1,4 @@
+import hashlib
 import logging
 
 from fastapi import Header, HTTPException
@@ -29,6 +30,7 @@ async def rate_limit(x_api_key: str = Header(default="")) -> None:
             logger.warning("UPSTASH_REDIS_REST_URL/TOKEN not set: rate limiting is disabled (fail-open)")
             _warned = True
         return
-    response = _limiter.limit(x_api_key or "anonymous")
+    # keyed by a SHA-256 of the caller's key: the shared secret itself is never stored in Redis
+    response = _limiter.limit(hashlib.sha256((x_api_key or "anonymous").encode("utf-8", "surrogatepass")).hexdigest())
     if not response.allowed:
         raise HTTPException(status_code=429, detail="Too many requests")

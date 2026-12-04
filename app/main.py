@@ -1,5 +1,5 @@
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse
 
 from app.api.auth import require_api_key
 from app.api.rate_limit import rate_limit
@@ -17,7 +17,12 @@ Generates soccer squads and players with position-specific, age-aware stats.
 - **Reproducible:** every response returns a `seed`. Send it back with the same options to get the identical result.
 """
 
+# No public /docs, /redoc or /openapi.json: the API is server-to-server only (through the gateway),
+# so its schema stays private. Callers read the README; tests read app.openapi() directly.
 app = FastAPI(
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
     title="Soccer Vision API",
     description=DESCRIPTION,
     version=VERSION,
@@ -40,11 +45,6 @@ async def generator_error_handler(request: Request, exc: GeneratorError):
     # always written to be safe to echo back. A plain ValueError (a bug, not a deliberate
     # rejection) is not caught here and 500s instead.
     return JSONResponse(status_code=422, content={"detail": str(exc)})
-
-
-@app.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse(url="/docs")
 
 
 app.include_router(
